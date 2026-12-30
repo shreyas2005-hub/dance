@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dance Competition Management</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#12082b;--panel:#1e1042;--line:#3d2a70;--text:#f4eeff;--pink:#ff3d9a;--cyan:#38e1ff;--amber:#ffc53d}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--text);font:16px/1.5 Outfit,sans-serif;
+ background:radial-gradient(ellipse at 10% 0,#ff3d9a33,#0000 45%),radial-gradient(ellipse at 90% 0,#38e1ff2b,#0000 45%),var(--bg) fixed}
+header{position:relative;overflow:hidden;text-align:center;padding:56px 20px 36px;border-bottom:2px solid var(--pink);box-shadow:0 0 28px #ff3d9a66}
+header::before{content:"";position:absolute;inset:-20% -10% 0;pointer-events:none;
+ background:conic-gradient(from 150deg at 18% 0,#0000,#ff3d9a55 20deg,#0000 40deg),conic-gradient(from 170deg at 82% 0,#0000,#38e1ff55 20deg,#0000 40deg);
+ transform-origin:top;animation:sway 7s ease-in-out infinite alternate}
+@keyframes sway{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+header>*{position:relative}
+h1,h2{font-family:Unbounded,sans-serif;line-height:1.25}
+h1{font-size:clamp(1.7rem,5vw,3.2rem);font-weight:800;margin:0 0 24px;text-shadow:0 0 8px var(--pink),0 0 32px var(--pink)}
+h2{font-size:1.35rem;font-weight:600;color:var(--cyan);text-shadow:0 0 14px #38e1ff88;margin:36px 0 16px}
+main{max-width:1100px;margin:0 auto;padding:8px 20px 96px}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+#view>nav{justify-content:flex-start;margin-top:24px}
+button,input,select{font:inherit;min-height:44px;padding:8px 18px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px}
+input,select{width:100%;min-width:0;border-radius:10px}
+input::placeholder{color:#a996d6}
+button{cursor:pointer;font-weight:600;transition:box-shadow .2s,border-color .2s}
+button:hover{border-color:var(--cyan);box-shadow:0 0 16px #38e1ff88}
+:is(button,input,select):focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button[aria-current],form button{background:linear-gradient(90deg,var(--pink),#ff7a59);border-color:transparent;color:#1a0526}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0 0 24px;padding:22px;background:#1e1042cc;border:1px solid var(--line);border-radius:18px}
+.scroll{overflow-x:auto;background:#1e1042cc;border:1px solid var(--line);border-radius:18px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:13px 18px;border-bottom:1px solid var(--line)}
+th{color:var(--amber);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:#38e1ff14}
+tr.winner td{background:#ffc53d22;color:var(--amber);font-weight:600}
+[data-edit],[data-del]{min-height:34px;padding:3px 14px}
+td:has([data-del]){white-space:nowrap}
+[data-del].armed{background:#d91f3c;border-color:#ff6b81;color:#fff}
+#out{margin-left:auto}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);margin:0;padding:12px 24px;background:var(--amber);color:#1a0526;border-radius:999px;font-weight:600;z-index:1}
+#msg:empty{opacity:0;pointer-events:none}
+@media(max-width:600px){form{grid-template-columns:1fr}th,td{padding:10px 12px}}
+@media(prefers-reduced-motion:reduce){header::before{animation:none}button{transition:none}}
+</style></head><body>
+<header><h1>Dance Competition Management</h1>
+<nav><button onclick="show(events)">Events</button><button onclick="show(manage)">Coordinator</button></nav></header>
+<main><p id="msg" role="status"></p><div id="view"></div></main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const say=t=>$('#msg').textContent=t;
+const label=c=>{const t=c.replace(/_/g,' ');return t[0].toUpperCase()+t.slice(1)};
+async function api(url,method='GET',data){
+  const r=await fetch('/api/'+url,{method,headers:{'Content-Type':'application/json'},body:method=='GET'?undefined:JSON.stringify(data||{})});
+  const j=await r.json();
+  if(!r.ok){say(j.error);throw Object.assign(new Error(j.error),{status:r.status})}
+  return j;
+}
+const show=fn=>{say('');fn()};
+const mark=i=>document.querySelectorAll('header button').forEach((b,n)=>b.toggleAttribute('aria-current',n==i));
+const table=(heads,body)=>`<div class="scroll"><table><tr>${heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${body||'<tr><td colspan="9">Nothing here yet.</td></tr>'}</table></div>`;
+const cells=a=>a.map(v=>`<td>${esc(v)}</td>`).join('');
+const eventSelect=list=>`<select name="event_id" aria-label="Event" required><option value="">Select an event</option>${list.map(e=>
+  `<option value="${e.event_id}" ${e.seats_left<=0?'disabled':''}>${esc(e.event_name)} (${esc(e.event_date)})${e.seats_left<=0?' - full':''}</option>`).join('')}</select>`;
+const pick=(c,options,chosen)=>`<select name="${c}" aria-label="${label(c)}" required><option value="">Select ${label(c).replace(' id','').toLowerCase()}</option>${options.map(([id,text])=>`<option value="${id}" ${id==chosen?'selected':''}>${esc(text)}</option>`).join('')}</select>`;
+const fields=(cols,v={},lists={})=>cols.map(c=>lists[c]?pick(c,lists[c],v[c]):`<input name="${c}" aria-label="${label(c)}" placeholder="${label(c)}" value="${esc(v[c])}">`).join('');
+function onSubmit(fn){$('#view form').onsubmit=async e=>{e.preventDefault();say('');await fn(Object.fromEntries(new FormData(e.target)))}}
+
+async function events(){
+  mark(0);
+  const list=await api('events');
+  $('#view').innerHTML='<h2>Upcoming events</h2>'+table(['Event','Style','Date','Venue','Seats left'],
+    list.map(e=>`<tr>${cells([e.event_name,e.category_name,e.event_date,e.venue,e.seats_left])}</tr>`).join(''))+
+    `<h2>Register</h2><form>${eventSelect(list)}
+    ${fields(['name','email','age','gender','phone','city'])}<button>Register</button></form>`;
+  $('[name=email]').type='email';
+  onSubmit(async d=>{await api('register','POST',d);await events();say('You are registered.')});
+}
+
+async function manage(name='event',edit){
+  if(typeof name!='string')name='event';
+  mark(2);
+  let d;
+  try{d=await api('admin/'+name)}catch(e){
+    if(e.status!=401)return;
+    say('');$('#view').innerHTML='<h2>Coordinator login</h2><form><input type="password" name="password" aria-label="Password" placeholder="Password" required><button>Log in</button></form>';
+    return onSubmit(async f=>{await api('login','POST',f);manage()});
+  }
+  const row=d.rows.find(r=>r[d.key]==edit);
+  const lists={};
+  if(name=='event'){
+    lists.coordinator_id=(await api('admin/coordinator')).rows.map(r=>[r.coordinator_id,r.name]);
+    lists.category_id=(await api('admin/dance_category')).rows.map(r=>[r.category_id,r.category_name]);
+  }
+  if(name=='registration') lists.event_id=(await api('events')).map(e=>[e.event_id,e.event_name]);
+  const tabs=['event','dance_category','coordinator','judge','participant','registration'];
+  $('#view').innerHTML=`<nav>${tabs.map(t=>`<button data-tab="${t}" ${t==name?'aria-current="page"':''}>${label(t)}</button>`).join('')}<button id="out">Log out</button></nav>
+  <h2>${label(name)}</h2><form>${fields(d.columns,row,lists)}<button>${row?'Save changes':'Add'}</button></form>`+
+  table(['ID',...d.columns.map(label),'Actions'],d.rows.map(r=>`<tr>${cells([r[d.key],...d.columns.map(c=>r[c])])}<td><button data-edit="${r[d.key]}">Edit</button> <button data-del="${r[d.key]}">Delete</button></td></tr>`).join(''));
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{say('');manage(b.dataset.tab)});
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>manage(name,b.dataset.edit));
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(b.textContent=='Delete'){b.textContent='Confirm delete';b.classList.add('armed');return}
+    await api(`admin/${name}/${b.dataset.del}`,'DELETE');manage(name)});
+  $('#out').onclick=async()=>{await api('logout','POST');events()};
+  onSubmit(async f=>{await api(`admin/${name}${row?'/'+edit:''}`,row?'PUT':'POST',f);await manage(name);say('Saved.')});
+}
+events();
+</script></body></html>
